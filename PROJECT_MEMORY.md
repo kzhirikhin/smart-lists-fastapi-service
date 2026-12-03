@@ -70,6 +70,16 @@ serving child:
 Это датированные результаты защищённых jobs, не гарантия последующего rollout.
 Реальный ответ Vertex AI с новым полем ожидает проверки через web UI.
 
+## OpenTelemetry 1.45.3 (2026-12-03, PR открыт, не выложено)
+
+opentelemetry-api 1.45.1 → 1.45.3 против CVE-2026-126360 (GHSA-mf5v-w3w3-f6cg,
+ReDoS в regex traceparent): фикс в 1.45.2 — отказ от заголовка длиннее 512 до
+regex; 1.45.3 — релиз без изменений кода. Lock-и пересобраны pip-compile без
+--upgrade, остальные версии сохранены. TestOpenTelemetrySecurity требует
+>=1.45.2 и проверяет, что oversized traceparent не доходит до re.search;
+на 1.45.1 оба новых условия ожидаемо падают. Exact VEX из PR #107 привязан к
+child 1.45.1 и на новый image не переносится.
+
 ## OpenTelemetry 1.45.1 и exact FIPS VEX (2026-11-12, опубликовано)
 
 PR #102/source 5b6eb992 закрепил opentelemetry-api 1.45.1 против CVE-2026-114603;

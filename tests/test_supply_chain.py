@@ -118,12 +118,13 @@ def _pins(filename: str) -> dict[str, str]:
 class TestOpenTelemetrySecurity:
     def test_installed_api_has_tracestate_dos_fix(self) -> None:
         installed = tuple(int(part) for part in package_version("opentelemetry-api").split("."))
-        assert installed >= (1, 45, 1)
+        # 1.45.1 — CVE-2026-114603 (tracestate), 1.45.2 — CVE-2026-126360 (traceparent).
+        assert installed >= (1, 45, 2)
 
     def test_all_locks_keep_tracestate_dos_fix(self) -> None:
         for filename in ("requirements.in", "requirements.txt", "requirements-dev.txt"):
             pinned = _pins(filename)["opentelemetry-api"]
-            assert tuple(int(part) for part in pinned.split(".")) >= (1, 45, 1)
+            assert tuple(int(part) for part in pinned.split(".")) >= (1, 45, 2)
 
     def test_oversized_tracestate_is_discarded(self) -> None:
         from unittest.mock import patch
@@ -147,6 +148,25 @@ class TestOpenTelemetrySecurity:
         assert list(get_current_span(context).get_span_context().trace_state.items()) == [
             ("a", "b"), ("c", "d")
         ]
+
+    def test_oversized_traceparent_is_rejected_before_regex(self) -> None:
+        # CVE-2026-126360: ReDoS в regex traceparent. Префикс trace-context,
+        # длинный пробельный хвост и перевод строки давали квадратичный
+        # backtracking; 1.45.2 отбрасывает заголовок длиннее 512 до regex.
+        from unittest.mock import patch
+
+        from opentelemetry.trace import get_current_span
+        from opentelemetry.trace.propagation import tracecontext
+
+        valid = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+        hostile = valid + " " * 20_000 + "\nx"
+        propagator = tracecontext.TraceContextTextMapPropagator()
+        with patch.object(tracecontext.re, "search", wraps=tracecontext.re.search) as search:
+            context = propagator.extract({"traceparent": hostile})
+            search.assert_not_called()
+        assert not get_current_span(context).get_span_context().is_valid
+        context = propagator.extract({"traceparent": valid})
+        assert get_current_span(context).get_span_context().is_valid
 
 
 class TestPythonVersionAlignment:
