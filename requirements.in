@@ -8,7 +8,8 @@ certifi==2026.10.19
 pyasn1==0.6.5
 fastapi==0.142.2
 # CVE-2026-114603: линейный разбор tracestate и ограничение длины до парсера.
-opentelemetry-api==1.45.1
+# CVE-2026-126360 (1.45.2): лимит длины traceparent против ReDoS; 1.45.3 без изменений кода.
+opentelemetry-api==1.45.3
 google-genai==2.25.0
 google-auth==2.58.1
 pydantic-settings==2.15.0
