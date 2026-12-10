@@ -8,7 +8,7 @@
 > Живой снимок устойчивых знаний о проекте. Перед работой сверяй его с кодом и
 > обновляй после существенных изменений.
 
-**Последнее обновление:** 2026-12-10 (Python 3.14.11: PR открыт, не выложено)
+**Последнее обновление:** 2026-12-10 (Python 3.14.11 выложен; FIPS VEX/promotion удалены)
 
 **Состояние:** активная разработка
 
@@ -70,25 +70,28 @@ serving child:
 Это датированные результаты защищённых jobs, не гарантия последующего rollout.
 Реальный ответ Vertex AI с новым полем ожидает проверки через web UI.
 
-## Python 3.14.11 (2026-12-10, PR открыт, не выложено)
+## Python 3.14.11 (2026-12-10, опубликовано)
 
-Serving child 7faf8be3…9c581d7c с 2026-11-25 краснит recurring scan
-(runs 45616744042, 47016806417, 48349720091): Debian выпустил glibc
-2.41-12+deb13u5 против CVE-2026-19499 и CVE-2026-5435 (High, libc6/libc-bin
-deb13u4), а не исправленные High по A100 не блокируют только до появления fix.
-Deploy 47064274910 (PR #111, OpenTelemetry 1.45.3) остановлен pre-deploy Grype
-на CVE-2026-119170: exact VEX к новому image не переносится. Поэтому ReDoS-фикс
-1.45.3 в production тоже ещё не попал.
+Serving child 7faf8be3…9c581d7c с 2026-11-25 краснил recurring scan
+(runs 45616744042, 47016806417, 48349720091): glibc 2.41-12+deb13u4,
+CVE-2026-19499 и CVE-2026-5435 (High) получили fix deb13u5 и перестали быть
+advisory по A100. Пересборку блокировала CVE-2026-119170 в Python 3.14.10
+(exact VEX не переносится), поэтому deploy 47064274910 (PR #111) тоже упал.
 
-`python:3.14.11-slim` опубликован 2026-12-09. Оба FROM, ci/deploy/image-scan и
-нижняя граница TestPythonVersionAlignment подняты до 3.14.11; базовый образ
-уже несёт glibc deb13u6. 421 pytest прошли в python:3.14.11-slim без сети.
-Локальный Grype не выполнен (база недоступна из среды разработки) — решает
-pre-deploy gate. promote-reviewed-otel.yml, FIPS guard/probe и VEX
-7faf8be3… остаются привязаны к старому child и после смены serving digest
-перестают применяться; их удаление — отдельная задача.
+PR #113 поднял оба FROM, ci/deploy/image-scan и нижнюю границу
+TestPythonVersionAlignment до 3.14.11 (базовый образ несёт glibc deb13u6).
+Deploy 48471762083: pre-deploy Grype PASS, ревизия insights-api-00072-bmx,
+100% трафика. Ручной scan 48472232335 по serving child e425c82d…c2465:
+provenance/evidence и policy PASS, блокирующих 0, advisory High=57, VEX/waiver=0.
+Push-scan 48471762109 стартовал до rollout и красный по старому child —
+ожидаемая гонка merge и deploy.
 
-## OpenTelemetry 1.45.3 (2026-12-03, merged PR #111, не выложено)
+После этого удалены exact VEX 7faf8be3…, security/promotions,
+promote-reviewed-otel.yml, FIPS guard в recurring scan, job fips_probe и
+скрипты/тесты probe_serving_fips, probe_otel_candidate, promote_reviewed_otel.
+Записи security/reviews/2026-11-12-* оставлены как история.
+
+## OpenTelemetry 1.45.3 (2026-12-03, PR #111; выложено 2026-12-10 с PR #113)
 
 opentelemetry-api 1.45.1 → 1.45.3 против CVE-2026-126360 (GHSA-mf5v-w3w3-f6cg,
 ReDoS в regex traceparent): фикс в 1.45.2 — отказ от заголовка длиннее 512 до
@@ -98,41 +101,14 @@ regex; 1.45.3 — релиз без изменений кода. Lock-и пер�
 на 1.45.1 оба новых условия ожидаемо падают. Exact VEX из PR #107 привязан к
 child 1.45.1 и на новый image не переносится.
 
-## OpenTelemetry 1.45.1 и exact FIPS VEX (2026-11-12, опубликовано)
+## OpenTelemetry 1.45.1 и exact FIPS VEX (2026-11-12, выведено 2026-12-10)
 
-PR #102/source 5b6eb992 закрепил opentelemetry-api 1.45.1 против CVE-2026-114603;
-оба Linux hash-lock пересобраны, остальные версии сохранены. Пять telemetry
-flags остаются выключенными. TestOpenTelemetrySecurity проверяет pins/env и
-отказ oversized tracestate до парсера; старый 1.45.0 ожидаемо роняет regression.
-
-Обычный deploy остановился на Python 3.14.10/CVE-2026-119170 (только OpenSSL
-FIPS); официальный patch 3.14.11 на дату review не опубликован. После явного
-разрешения владельца signed candidate повторно проверен job 43185846747:
-parent 73784498…c087bba, child 7faf8be3…9c581d7c, source 5b6eb992,
-OpenTelemetry 1.45.1, FIPS=0/fips.so=0, selected serving/template overrides нет.
-PR #107 принял один exact CycloneDX not_affected/requires_configuration для
-этого child/python 3.14.10/CVE; waiver нет, новый image не наследует VEX.
-
-Ручной promote-reviewed-otel.yml (PR #106/#108): main + production Environment,
-needs:test, существующая deployer identity, fixed parent/source/child/baseline,
-review record <=7 дней с совпадающими VEX metadata. Повторяет подпись/claims,
-FIPS/пакеты, SBOM, fresh full scan, selected runtime/time guards; разрешает
-ровно этот VEX, ноль waiver/иных блокеров, затем сверяет serving digest.
-Обычный push-deploy gate не меняется. Record expires 2026-11-19T09:01:20Z.
-
-Promotion 43188890883 прошёл; serving — insights-api-00071-2kt, child
-7faf8be3…9c581d7c. Независимый scan 43189371657 подтвердил provenance/evidence,
-runtime guard и policy PASS: Critical=0, блокирующих High=0, advisory High=59,
-VEX=1, waiver=0. Recurring scan перед exact FIPS VEX проверяет выбранные
-Cloud Run overrides/template; drift/ошибка снова блокируют, image не исполняется.
-Opt-in probe_fips/probe_candidate исполняют cold Python только в sandbox без
-host env/credentials/mounts/network; это не live-память и не все provider paths.
-Внешний control-plane TOCTOU вне GitHub concurrency остаётся ограничением.
-
-420 pytest без сети/pip check и все четыре workflow через YAML parser прошли;
-plain run scalar guard — узкий regression, не общий Actions validator.
-Факты/источники: security/reviews/2026-11-12-otel-candidate.md и
-2026-11-12-fips-probe.md. Настоящий production AI-ответ после rollout не проверен.
+PR #102 закрепил opentelemetry-api 1.45.1 против CVE-2026-114603. Deploy
+блокировался CVE-2026-119170 (Python 3.14.10, только OpenSSL FIPS), поэтому
+child 7faf8be3…9c581d7c выложен ручным promotion 43188890883 с одним exact
+VEX not_affected (PR #106–#108) и metadata-only FIPS runtime guard. С переходом
+на Python 3.14.11 этот путь, VEX и guard удалены; детали —
+security/reviews/2026-11-12-otel-candidate.md и 2026-11-12-fips-probe.md.
 
 ## Назначение
 
@@ -547,8 +523,7 @@ Runtime identity имеет только custom role с `aiplatform.endpoints.pr
   через `--only-fixed --fail-on high`. Независимый `image-scan.yml` раз в неделю и вручную берёт из
   Cloud Run все revisions с трафиком или tag, разрешает их только в ожидаемые
   `${IMAGE}@sha256:<digest>` и сканирует без `--only-fixed`. Сырой JSON передаёт
-  `scripts/evaluate_image_scan.py`. Для exact FIPS VEX предварительно проверяются
-  selected runtime overrides через metadata-only guard A117. Затем применяются exact CycloneDX VEX
+  `scripts/evaluate_image_scan.py`. Затем применяются exact CycloneDX VEX
   `not_affected` и действующие временные waiver, затем оставшееся делится:
   Critical при любом fix state и High с `fixed`, пустым, `unknown` или
   незнакомым state блокируют; High с явным `not-fixed`/`wont-fix` попадает в
