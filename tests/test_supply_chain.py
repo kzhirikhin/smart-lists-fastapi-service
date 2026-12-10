@@ -173,7 +173,7 @@ class TestPythonVersionAlignment:
     def test_runtime_has_emudhra_distrust_patch(self) -> None:
         # CVE-2026-115557: certifi не защищает прочие trust stores и vendored CA.
         # Это нижняя граница официального runtime, не проверка TLS-handshake.
-        assert sys.version_info >= (3, 14, 10)
+        assert sys.version_info >= (3, 14, 11)
 
     def test_pyasn1_has_decoder_dos_fixes(self) -> None:
         # Проверяем установленный пакет: один pin в .in не доказывает состав env.
@@ -799,7 +799,7 @@ class TestRecurringImageScan:
     def test_policy_is_loaded_from_reviewed_main_checkout(self, workflow: str) -> None:
         assert "actions/checkout@" in workflow
         assert "persist-credentials: false" in workflow
-        assert "python-version: '3.14.10'" in workflow
+        assert "python-version: '3.14.11'" in workflow
 
     def test_reports_survive_a_failed_gate(self, workflow: str) -> None:
         assert "if: always()" in workflow

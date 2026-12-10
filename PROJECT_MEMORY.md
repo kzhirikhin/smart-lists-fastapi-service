@@ -8,7 +8,7 @@
 > Живой снимок устойчивых знаний о проекте. Перед работой сверяй его с кодом и
 > обновляй после существенных изменений.
 
-**Последнее обновление:** 2026-11-12 (OpenTelemetry 1.45.1 выложен; exact FIPS VEX проверен)
+**Последнее обновление:** 2026-12-10 (Python 3.14.11: PR открыт, не выложено)
 
 **Состояние:** активная разработка
 
@@ -70,7 +70,25 @@ serving child:
 Это датированные результаты защищённых jobs, не гарантия последующего rollout.
 Реальный ответ Vertex AI с новым полем ожидает проверки через web UI.
 
-## OpenTelemetry 1.45.3 (2026-12-03, PR открыт, не выложено)
+## Python 3.14.11 (2026-12-10, PR открыт, не выложено)
+
+Serving child 7faf8be3…9c581d7c с 2026-11-25 краснит recurring scan
+(runs 45616744042, 47016806417, 48349720091): Debian выпустил glibc
+2.41-12+deb13u5 против CVE-2026-19499 и CVE-2026-5435 (High, libc6/libc-bin
+deb13u4), а не исправленные High по A100 не блокируют только до появления fix.
+Deploy 47064274910 (PR #111, OpenTelemetry 1.45.3) остановлен pre-deploy Grype
+на CVE-2026-119170: exact VEX к новому image не переносится. Поэтому ReDoS-фикс
+1.45.3 в production тоже ещё не попал.
+
+`python:3.14.11-slim` опубликован 2026-12-09. Оба FROM, ci/deploy/image-scan и
+нижняя граница TestPythonVersionAlignment подняты до 3.14.11; базовый образ
+уже несёт glibc deb13u6. 421 pytest прошли в python:3.14.11-slim без сети.
+Локальный Grype не выполнен (база недоступна из среды разработки) — решает
+pre-deploy gate. promote-reviewed-otel.yml, FIPS guard/probe и VEX
+7faf8be3… остаются привязаны к старому child и после смены serving digest
+перестают применяться; их удаление — отдельная задача.
+
+## OpenTelemetry 1.45.3 (2026-12-03, merged PR #111, не выложено)
 
 opentelemetry-api 1.45.1 → 1.45.3 против CVE-2026-126360 (GHSA-mf5v-w3w3-f6cg,
 ReDoS в regex traceparent): фикс в 1.45.2 — отказ от заголовка длиннее 512 до
@@ -190,7 +208,7 @@ Python 3.14.9 / CVE-2026-115557 (Critical) и четыре High pyasn1 0.6.4
 provenance, runtime evidence и Grype исполнились успешно. Подробности и
 границы применимости — `security/reviews/2026-11-05-image-scan.md`.
 
-Python 3.14.10 закреплён в обеих стадиях Dockerfile и трёх workflow,
+Python 3.14.10 (с 2026-12-10 — 3.14.11) закреплён в обеих стадиях Dockerfile и трёх workflow,
 pyasn1 0.6.5 — в requirements.in; оба lock пересобраны pip-compile с хешами,
 остальные версии сохранены. Patch runtime обновляется явно; еженедельный
 scanner продолжает проверять фактически обслуживающий образ. Тесты проверяют
@@ -228,7 +246,7 @@ Pod::Text добавлены candidate checks; локально exact rootfs PAS
 VEX/waiver не менялись, все 55 остаются advisory по A100. Исследование sdist
 шести native-зависимостей не нашло PBDS, но не доказывает байты wheel.
 
-- Python 3.14.10;
+- Python 3.14.11;
 - FastAPI `0.142.2`, Starlette `1.7.0`, Uvicorn `0.54.0`;
 - Pydantic `2.13.5` и pydantic-settings `2.15.0`;
 - Google Gen AI SDK `2.25.0` для асинхронного вызова Vertex AI;
